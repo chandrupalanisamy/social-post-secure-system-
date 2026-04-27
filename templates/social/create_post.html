@@ -1,0 +1,203 @@
+{% extends "base.html" %}
+{% block title %}Create Post{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <div class="row justify-content-center">
+        <div class="col-lg-7">
+            <div class="sidebar-card">
+                <h2 class="fw-800 mb-1">
+                    <i class="bi bi-pencil-square me-2 text-accent"></i>Create Post
+                </h2>
+                <p class="text-muted mb-4">Share a thought, image, or both with your network.</p>
+
+                <form method="POST" action="{{ url_for('create_post') }}"
+                      enctype="multipart/form-data" id="postForm">
+
+                    <!-- Content -->
+                    <div class="mb-4">
+                        <textarea name="content" id="postContent" class="form-control glass-textarea"
+                                  placeholder="What's on your mind? ✨"
+                                  rows="5" maxlength="2000"></textarea>
+                        <div class="text-end text-muted small mt-1">
+                            <span id="charCount">0</span>/2000
+                        </div>
+                    </div>
+
+                    <!-- Image Upload -->
+                    <div class="mb-4">
+                        <label class="form-label text-muted small fw-600">ATTACH IMAGE (optional)</label>
+                        <div class="image-upload-zone" id="uploadZone"
+                             onclick="document.getElementById('postImage').click()">
+                            <div id="uploadPlaceholder">
+                                <i class="bi bi-image-fill fs-2 text-accent mb-2"></i>
+                                <p class="mb-0 text-muted">Click or drag image here</p>
+                                <p class="text-muted small">PNG, JPG, GIF, WebP up to 16MB</p>
+                            </div>
+                            <img id="imagePreview" src="" alt="Preview"
+                                 style="display:none; max-height:250px; border-radius:12px; width:100%; object-fit:cover;">
+                        </div>
+                        <input type="file" name="image" id="postImage" class="d-none"
+                               accept="image/*" onchange="previewImage(this)">
+                        <button type="button" class="btn btn-sm btn-outline-secondary mt-2 d-none"
+                                id="clearImageBtn" onclick="clearImage()">
+                            <i class="bi bi-x-circle me-1"></i>Remove image
+                        </button>
+                    </div>
+
+                    <!-- Privacy Selector -->
+                    <div class="mb-4">
+                        <label class="form-label text-muted small fw-600">PRIVACY</label>
+                        <div class="privacy-selector d-flex gap-3">
+                            <label class="privacy-option flex-fill" id="opt-public">
+                                <input type="radio" name="privacy" value="public" checked
+                                       onchange="updatePrivacy('public')">
+                                <div class="privacy-option-inner">
+                                    <i class="bi bi-globe2 fs-4 text-accent"></i>
+                                    <div class="fw-600 mt-2">Public 🌍</div>
+                                    <div class="text-muted small">Visible to everyone</div>
+                                </div>
+                            </label>
+                            <label class="privacy-option flex-fill" id="opt-private">
+                                <input type="radio" name="privacy" value="private"
+                                       onchange="updatePrivacy('private')">
+                                <div class="privacy-option-inner">
+                                    <i class="bi bi-lock-fill fs-4 text-purple"></i>
+                                    <div class="fw-600 mt-2">Private 🔒</div>
+                                    <div class="text-muted small">Friends only</div>
+                                </div>
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Auto Delete Configuration -->
+                    <div class="mb-4">
+                        <div class="d-flex align-items-center mb-3">
+                            <label class="form-label text-muted small fw-600 mb-0">
+                                <i class="bi bi-clock-history me-1"></i>AUTO DELETE
+                            </label>
+                            <div class="form-check form-switch ms-3">
+                                <input class="form-check-input" type="checkbox" name="auto_delete" 
+                                       id="autoDeleteToggle" onchange="toggleAutoDelete()">
+                            </div>
+                        </div>
+                        
+                        <div id="expirationSettings" class="p-3 border rounded-3 bg-light d-none animate-slide-down">
+                            <p class="text-muted mb-2 fw-500" style="font-size:0.8rem;">
+                                This post will be permanently deleted at the selected time.
+                            </p>
+                            <div class="mb-3">
+                                <input type="datetime-local" name="expiry_time" id="expiryTime" 
+                                       class="form-control glass-input-field">
+                            </div>
+                            <div class="d-flex gap-2">
+                                <button type="button" class="btn btn-sm btn-outline-accent flex-fill" onclick="setPreset(1)">1h</button>
+                                <button type="button" class="btn btn-sm btn-outline-accent flex-fill" onclick="setPreset(24)">24h</button>
+                                <button type="button" class="btn btn-sm btn-outline-accent flex-fill" onclick="setPreset(168)">7d</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="d-flex gap-3">
+                        <a href="{{ url_for('feed') }}" class="btn btn-outline-secondary flex-fill">
+                            <i class="bi bi-arrow-left me-2"></i>Cancel
+                        </a>
+                        <button type="submit" class="btn btn-glow flex-fill" id="postSubmitBtn">
+                            <i class="bi bi-send-fill me-2"></i>Publish Post
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Character counter
+const content = document.getElementById('postContent');
+const counter = document.getElementById('charCount');
+content.addEventListener('input', () => {
+    counter.textContent = content.value.length;
+    if (content.value.length > 1800) counter.style.color = '#f59e0b';
+    else counter.style.color = '';
+});
+
+// Image preview
+function previewImage(input) {
+    if (input.files && input.files[0]) {
+        const reader = new FileReader();
+        reader.onload = e => {
+            document.getElementById('imagePreview').src = e.target.result;
+            document.getElementById('imagePreview').style.display = 'block';
+            document.getElementById('uploadPlaceholder').style.display = 'none';
+            document.getElementById('clearImageBtn').classList.remove('d-none');
+        };
+        reader.readAsDataURL(input.files[0]);
+    }
+}
+
+function clearImage() {
+    document.getElementById('postImage').value = '';
+    document.getElementById('imagePreview').style.display = 'none';
+    document.getElementById('uploadPlaceholder').style.display = 'block';
+    document.getElementById('clearImageBtn').classList.add('d-none');
+}
+
+// Drag & drop
+const zone = document.getElementById('uploadZone');
+zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('drag-over'); });
+zone.addEventListener('dragleave', () => zone.classList.remove('drag-over'));
+zone.addEventListener('drop', e => {
+    e.preventDefault();
+    zone.classList.remove('drag-over');
+    const file = e.dataTransfer.files[0];
+    if (file && file.type.startsWith('image/')) {
+        const dt = new DataTransfer();
+        dt.items.add(file);
+        document.getElementById('postImage').files = dt.files;
+        previewImage(document.getElementById('postImage'));
+    }
+});
+
+// Privacy option highlight
+function updatePrivacy(val) {
+    document.getElementById('opt-public').classList.toggle('selected', val === 'public');
+    document.getElementById('opt-private').classList.toggle('selected', val === 'private');
+}
+updatePrivacy('public');
+
+// Submit loading state
+document.getElementById('postForm').addEventListener('submit', function() {
+    const btn = document.getElementById('postSubmitBtn');
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Publishing…';
+    btn.disabled = true;
+});
+
+// Auto-delete logic
+function toggleAutoDelete() {
+    const checked = document.getElementById('autoDeleteToggle').checked;
+    const settings = document.getElementById('expirationSettings');
+    settings.classList.toggle('d-none', !checked);
+    if (checked && !document.getElementById('expiryTime').value) {
+        setPreset(24); // Default to 24h
+    }
+}
+
+function setPreset(hours) {
+    const now = new Date();
+    now.setHours(now.getHours() + hours);
+    
+    // Format to YYYY-MM-DDTHH:MM local time
+    const pad = n => n.toString().padStart(2, '0');
+    const formatted = now.getFullYear() + '-' + 
+                     pad(now.getMonth() + 1) + '-' + 
+                     pad(now.getDate()) + 'T' + 
+                     pad(now.getHours()) + ':' + 
+                     pad(now.getMinutes());
+    
+    document.getElementById('expiryTime').value = formatted;
+}
+</script>
+{% endblock %}

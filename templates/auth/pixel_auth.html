@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% block title %}Pixel Authentication{% endblock %}
+
+{% block content %}
+<div class="auth-wrapper d-flex align-items-center justify-content-center min-vh-100">
+    <div class="auth-card pixel-auth-card">
+        <div class="text-center mb-4">
+            <div class="auth-logo mb-3 bg-purple-glow">
+                <i class="bi bi-grid-3x3-gap-fill"></i>
+            </div>
+            <h1 class="auth-title">Pixel Authentication</h1>
+            <p class="auth-subtitle">
+                Select your secret pixel pattern to enter.<br>
+                <strong class="text-accent">Tap the circles in your registered order.</strong>
+            </p>
+        </div>
+
+        <!-- Step indicator -->
+        <div class="security-steps mb-4">
+            <div class="step completed">
+                <div class="step-icon"><i class="bi bi-check-lg"></i></div>
+                <span>Password</span>
+            </div>
+            <div class="step-arrow"><i class="bi bi-arrow-right text-success"></i></div>
+            <div class="step active">
+                <div class="step-icon"><i class="bi bi-grid-3x3-gap-fill"></i></div>
+                <span>Pixel Auth</span>
+            </div>
+            <div class="step-arrow"><i class="bi bi-arrow-right"></i></div>
+            <div class="step">
+                <div class="step-icon"><i class="bi bi-house-door-fill"></i></div>
+                <span>Feed</span>
+            </div>
+        </div>
+
+        <form method="POST" action="{{ url_for('pixel_auth') }}" id="pixelAuthForm">
+            <!-- ── 3×3 Pixel Grid ── -->
+            <div class="pixel-grid-container large">
+                <div class="pixel-grid" id="authPixelGrid">
+                    {% for i in range(1, 10) %}
+                    <div class="pixel-node" data-index="{{ i }}"
+                         onclick="togglePixel(this, 'authPattern')">
+                        <div class="pixel-inner">{{ i }}</div>
+                    </div>
+                    {% endfor %}
+                </div>
+
+                <!-- Live pattern display -->
+                <div class="pixel-pattern-display mt-3 text-center">
+                    <div class="pattern-label">Selected Pattern:</div>
+                    <div class="pattern-dots" id="authPatternDots"></div>
+                    <div class="text-muted small mt-1" id="authPatternText">–</div>
+                </div>
+            </div>
+
+            <input type="hidden" name="pixel_pattern" id="authPattern">
+
+            <div class="d-flex gap-3 mt-4">
+                <button type="button" class="btn btn-outline-secondary flex-fill" id="clearPixelBtn"
+                        onclick="clearPixel('authPattern', 'authPixelGrid', 'authPatternDots', 'authPatternText')">
+                    <i class="bi bi-arrow-counterclockwise me-2"></i>Clear
+                </button>
+                <button type="submit" class="btn btn-glow flex-fill" id="pixelSubmitBtn">
+                    <i class="bi bi-unlock-fill me-2"></i>Verify
+                </button>
+            </div>
+        </form>
+
+        <div class="hint-box mt-4">
+            <i class="bi bi-lightbulb-fill text-warning me-2"></i>
+            <span class="text-muted small">
+                Hint: Each number represents a position (1=top-left … 9=bottom-right)
+            </span>
+        </div>
+
+        <div class="text-center mt-3">
+            <a href="{{ url_for('logout') }}" class="text-muted small">
+                <i class="bi bi-arrow-left me-1"></i>Back to login
+            </a>
+        </div>
+    </div>
+</div>
+
+<!-- Visual pattern guide -->
+<div class="pixel-guide-overlay" id="pixelGuide">
+    <div class="pixel-guide-card">
+        <div class="pixel-guide-grid">
+            <span>1</span><span>2</span><span>3</span>
+            <span>4</span><span>5</span><span>6</span>
+            <span>7</span><span>8</span><span>9</span>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/pixel_auth.js') }}"></script>
+<script>
+document.getElementById('pixelAuthForm').addEventListener('submit', function(e) {
+    const p = document.getElementById('authPattern').value;
+    if (!p || p.split(',').length < 1) {
+        e.preventDefault();
+        alert('Please select your pixel pattern.');
+    }
+});
+</script>
+{% endblock %}

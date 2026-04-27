@@ -1,0 +1,202 @@
+{% extends "base.html" %}
+{% block title %}{{ owner.username }}'s Profile{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+
+    <!-- ── Profile Header ────────────────────────────────────────── -->
+    <div class="profile-hero mb-4" id="profileContainer" data-owner-id="{{ owner.id }}">
+        <div class="profile-hero-bg"></div>
+        <div class="profile-hero-content">
+            <div class="profile-avatar-xl mb-3">
+                {% if owner.avatar %}
+                    <img src="{{ url_for('static', filename=owner.avatar) }}"
+                         alt="{{ owner.username }}" class="rounded-circle"
+                         width="120" height="120" style="object-fit:cover;">
+                {% else %}
+                    <div class="avatar-circle-xl">{{ owner.username[0].upper() }}</div>
+                {% endif %}
+            </div>
+            <h2 class="fw-800 mb-1">{{ owner.username }}</h2>
+            <p class="text-muted">{{ owner.email }}</p>
+            {% if owner.bio %}
+            <p class="profile-bio">{{ owner.bio }}</p>
+            {% endif %}
+
+            <!-- Stats -->
+            <div class="profile-stats d-flex gap-4 justify-content-center my-3">
+                <div class="stat-item text-center">
+                    <div class="stat-num">{{ post_count }}</div>
+                    <div class="stat-label">Posts</div>
+                </div>
+                <div class="stat-item text-center">
+                    <div class="stat-num">{{ friend_count }}</div>
+                    <div class="stat-label">Friends</div>
+                </div>
+            </div>
+
+            <!-- Action buttons -->
+            {% if not is_self %}
+            <div class="d-flex gap-3 justify-content-center">
+                {% if request_status == 'accepted' or is_friend %}
+                    <span class="btn btn-success disabled">
+                        <i class="bi bi-people-fill me-2"></i>Friends
+                    </span>
+                    <a class="btn btn-glow" href="{{ url_for('chat', user=owner.username) }}">
+                        <i class="bi bi-chat-dots-fill me-2"></i>Message
+                    </a>
+                {% elif request_status == 'pending' %}
+                    <span class="btn btn-outline-secondary disabled">
+                        <i class="bi bi-clock-fill me-2"></i>Request Sent
+                    </span>
+                {% elif request_status == 'received' %}
+                    <button class="btn btn-glow" id="acceptBtn"
+                            onclick="acceptRequest()">
+                        <i class="bi bi-person-check-fill me-2"></i>Accept Request
+                    </button>
+                {% else %}
+                    <button class="btn btn-glow" id="addFriendBtn"
+                            onclick="sendFriendReq('public')">
+                        <i class="bi bi-person-plus-fill me-2"></i>Add Friend
+                    </button>
+                    <button class="btn btn-outline-accent" id="addPrivateBtn"
+                            onclick="sendFriendReq('private')">
+                        <i class="bi bi-lock-fill me-2"></i>Add Privately
+                    </button>
+                {% endif %}
+            </div>
+            {% else %}
+            <div class="d-flex gap-3 justify-content-center">
+                <a href="{{ url_for('create_post') }}" class="btn btn-glow">
+                    <i class="bi bi-plus-circle-fill me-2"></i>New Post
+                </a>
+            </div>
+            {% endif %}
+
+            <!-- Privacy notice for non-friends -->
+            {% if not is_self and not is_friend %}
+            <div class="privacy-notice mt-3">
+                <i class="bi bi-eye-slash-fill me-2"></i>
+                Private posts are hidden until you become friends.
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- ── Posts Grid ─────────────────────────────────────────────── -->
+    <div class="row g-3">
+        {% if posts %}
+            {% for post in posts %}
+            <div class="col-12">
+                <div class="post-card">
+                    <div class="post-header d-flex align-items-center gap-3 mb-3">
+                        <div class="post-avatar-placeholder">{{ owner.username[0].upper() }}</div>
+                        <div>
+                            <div class="post-username">{{ owner.username }}</div>
+                            <div class="post-meta">
+                                {{ post.created_at.strftime('%b %d, %Y · %H:%M') }}
+                                {% if post.privacy == 'public' %}
+                                    <span class="privacy-tag public ms-2">
+                                        <i class="bi bi-globe2"></i> Public
+                                    </span>
+                                {% else %}
+                                    <span class="privacy-tag private ms-2">
+                                        <i class="bi bi-lock-fill"></i> Private
+                                    </span>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                    {% if post.content %}
+                    <div class="post-content mb-3">{{ post.content }}</div>
+                    {% endif %}
+                    {% if post.image_path %}
+                    <div class="post-image-wrap mb-3">
+                        <img src="{{ url_for('static', filename=post.image_path) }}"
+                             class="post-image" alt="Post" loading="lazy">
+                    </div>
+                    {% endif %}
+                    <div class="post-actions d-flex gap-4">
+                        <button class="action-btn like-btn btn-like {% if post.liked %}liked{% endif %}"
+                                data-post-id="{{ post.id }}">
+                            <i class="bi bi-heart{% if post.liked %}-fill{% endif %}"></i>
+                            <span class="like-count">{{ post.like_count }}</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        {% else %}
+        <div class="col-12">
+            <div class="empty-state text-center py-5">
+                <div class="empty-icon"><i class="bi bi-images"></i></div>
+                <p class="text-muted mt-3">
+                    {% if is_self %}No posts yet. Create your first one!
+                    {% else %}No posts visible to you right now.{% endif %}
+                </p>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('.btn-like').forEach(btn => {
+        btn.addEventListener('click', function() {
+            toggleLike(this.dataset.postId, this);
+        });
+    });
+});
+
+function getOwnerId() {
+    return document.getElementById('profileContainer').dataset.ownerId;
+}
+
+function sendFriendReq(type) {
+    fetch('/api/friend-request', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({receiver_id: getOwnerId(), type: type})
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.success) {
+            document.getElementById('addFriendBtn').outerHTML =
+                '<span class="btn btn-outline-secondary disabled"><i class="bi bi-clock-fill me-2"></i>Request Sent</span>';
+            const pb = document.getElementById('addPrivateBtn');
+            if (pb) pb.remove();
+        } else {
+            alert(data.message);
+        }
+    });
+}
+
+function acceptRequest() {
+    // Find request ID from URL param or button data
+    fetch('/friends').then(r => r.text()).then(() => {
+        location.reload();
+    });
+}
+
+function toggleLike(postId, btn) {
+    fetch('/api/like', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({post_id: postId})
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.success) {
+            const icon = btn.querySelector('i');
+            const count = btn.querySelector('.like-count');
+            icon.className = data.liked ? 'bi bi-heart-fill' : 'bi bi-heart';
+            btn.classList.toggle('liked', data.liked);
+            count.textContent = data.count;
+        }
+    });
+}
+</script>
+{% endblock %}

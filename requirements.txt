@@ -1,0 +1,7 @@
+Flask==3.0.3
+Flask-MySQLdb==2.0.0
+Werkzeug==3.0.3
+mysqlclient==2.2.4
+Pillow==10.3.0
+python-dotenv==1.0.1
+Flask-SocketIO==5.3.6

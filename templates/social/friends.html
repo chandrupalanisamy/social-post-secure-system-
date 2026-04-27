@@ -1,0 +1,262 @@
+{% extends "base.html" %}
+{% block title %}Friends{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <h2 class="fw-800 mb-4">
+        <i class="bi bi-people-fill me-2 text-accent"></i>Friends
+    </h2>
+
+    <div class="row g-4">
+        <!-- ── Incoming Requests ─────────────────────────────────── -->
+        {% if pending_in %}
+        <div class="col-12">
+            <div class="sidebar-card">
+                <h5 class="fw-700 mb-3 d-flex align-items-center">
+                    <i class="bi bi-person-check-fill me-2 text-accent"></i>
+                    Friend Requests
+                    <span class="badge bg-danger ms-2">{{ pending_in|length }}</span>
+                </h5>
+                <div class="row g-3">
+                    {% for req in pending_in %}
+                    <div class="col-md-6 col-lg-4" id="req-{{ req.id }}">
+                        <div class="friend-request-card">
+                            <div class="d-flex align-items-center gap-3 mb-3">
+                                {% if req.avatar %}
+                                    <img src="{{ url_for('static', filename=req.avatar) }}"
+                                         class="rounded-circle" width="50" height="50"
+                                         style="object-fit:cover;" alt="{{ req.username }}">
+                                {% else %}
+                                    <div class="avatar-circle">{{ req.username[0].upper() }}</div>
+                                {% endif %}
+                                <div>
+                                    <div class="fw-600">{{ req.username }}</div>
+                                    <div class="text-muted small">
+                                        {% if req.type == 'private' %}
+                                            <i class="bi bi-lock-fill me-1"></i>Private request
+                                        {% else %}
+                                            <i class="bi bi-globe2 me-1"></i>Public request
+                                        {% endif %}
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="d-flex gap-2">
+                                <button class="btn btn-glow btn-sm flex-fill btn-accept"
+                                        data-req-id="{{ req.id }}">
+                                    <i class="bi bi-check-lg me-1"></i>Accept
+                                </button>
+                                <button class="btn btn-outline-secondary btn-sm flex-fill btn-reject"
+                                        data-req-id="{{ req.id }}">
+                                    <i class="bi bi-x-lg me-1"></i>Decline
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- ── Accepted Friends ──────────────────────────────────── -->
+        <div class="col-lg-8">
+            <div class="sidebar-card">
+                <h5 class="fw-700 mb-3">
+                    <i class="bi bi-people-fill me-2 text-success"></i>
+                    Your Friends ({{ accepted|length }})
+                </h5>
+                {% if accepted %}
+                <div class="row g-3">
+                    {% for friend in accepted %}
+                    <div class="col-md-6">
+                        <div class="friend-card d-flex align-items-center gap-3">
+                            <a href="{{ url_for('profile', username=friend.username) }}">
+                                {% if friend.avatar %}
+                                    <img src="{{ url_for('static', filename=friend.avatar) }}"
+                                         class="rounded-circle" width="50" height="50"
+                                         style="object-fit:cover;" alt="{{ friend.username }}">
+                                {% else %}
+                                    <div class="avatar-circle">{{ friend.username[0].upper() }}</div>
+                                {% endif %}
+                            </a>
+                            <div class="flex-grow-1">
+                                <a href="{{ url_for('profile', username=friend.username) }}"
+                                   class="fw-600 text-decoration-none text-dark">
+                                    {{ friend.username }}
+                                </a>
+                                <div class="text-muted small">
+                                    {% if friend.type == 'private' %}
+                                        <i class="bi bi-lock-fill me-1"></i>Private friend
+                                    {% else %}
+                                        <i class="bi bi-globe2 me-1"></i>Public friend
+                                    {% endif %}
+                                </div>
+                            </div>
+                            <a href="{{ url_for('chat', user=friend.username) }}"
+                               class="btn btn-sm btn-glow">
+                                <i class="bi bi-chat-dots-fill"></i>
+                            </a>
+                            <a href="{{ url_for('profile', username=friend.username) }}"
+                               class="btn btn-sm btn-outline-accent">
+                                View
+                            </a>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div class="empty-state text-center py-4">
+                    <div class="empty-icon"><i class="bi bi-people"></i></div>
+                    <p class="text-muted mt-2">No friends yet. Discover people below!</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- ── Suggestions & Outgoing ────────────────────────────── -->
+        <div class="col-lg-4">
+            {% if pending_out %}
+            <div class="sidebar-card mb-4">
+                <h6 class="fw-700 mb-3">
+                    <i class="bi bi-clock-fill me-2 text-warning"></i>
+                    Sent Requests ({{ pending_out|length }})
+                </h6>
+                {% for req in pending_out %}
+                <div class="d-flex align-items-center gap-3 mb-2">
+                    <div class="avatar-circle small">{{ req.username[0].upper() }}</div>
+                    <div class="flex-grow-1">
+                        <a href="{{ url_for('profile', username=req.username) }}"
+                           class="fw-600 small text-decoration-none text-dark">
+                            {{ req.username }}
+                        </a>
+                        <div class="text-muted" style="font-size:.7rem;">Pending…</div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+
+            <div class="sidebar-card">
+                <h6 class="fw-700 mb-3">
+                    <i class="bi bi-stars me-2 text-accent"></i>People You May Know
+                </h6>
+                {% if suggestions %}
+                {% for user in suggestions %}
+                <div class="d-flex align-items-center gap-3 mb-3" id="sug-{{ user.id }}">
+                    {% if user.avatar %}
+                        <img src="{{ url_for('static', filename=user.avatar) }}"
+                             class="rounded-circle" width="45" height="45"
+                             style="object-fit:cover;" alt="{{ user.username }}">
+                    {% else %}
+                        <div class="avatar-circle">{{ user.username[0].upper() }}</div>
+                    {% endif %}
+                    <div class="flex-grow-1">
+                        <a href="{{ url_for('profile', username=user.username) }}"
+                           class="fw-600 small text-decoration-none text-dark">
+                            {{ user.username }}
+                        </a>
+                    </div>
+                    <div class="dropdown">
+                        <button class="btn btn-sm btn-glow dropdown-toggle no-caret" 
+                                type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                            <i class="bi bi-person-plus-fill"></i>
+                        </button>
+                        <ul class="dropdown-menu dropdown-menu-end glass-dropdown animate-slide-down">
+                            <li>
+                                <a class="dropdown-item btn-quick-add" href="javascript:void(0)" 
+                                   data-user-id="{{ user.id }}" data-type="public">
+                                    <i class="bi bi-globe2 me-2 text-success"></i>Add Publicly
+                                </a>
+                            </li>
+                            <li>
+                                <a class="dropdown-item btn-quick-add" href="javascript:void(0)" 
+                                   data-user-id="{{ user.id }}" data-type="private">
+                                    <i class="bi bi-lock-fill me-2 text-purple"></i>Add Privately
+                                </a>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+                {% endfor %}
+                {% else %}
+                <p class="text-muted small">No suggestions right now.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('.btn-accept').forEach(btn => {
+        btn.addEventListener('click', () => {
+            respondRequest(btn.dataset.reqId, 'accept');
+        });
+    });
+
+    document.querySelectorAll('.btn-reject').forEach(btn => {
+        btn.addEventListener('click', () => {
+            respondRequest(btn.dataset.reqId, 'reject');
+        });
+    });
+
+    document.querySelectorAll('.btn-quick-add').forEach(btn => {
+        btn.addEventListener('click', function(e) {
+            e.preventDefault();
+            const userId = this.dataset.userId;
+            const type = this.dataset.type;
+            
+            // Find the parent dropdown button to update its UI
+            const dropdownRoot = this.closest('.dropdown');
+            const toggleBtn = dropdownRoot.querySelector('.dropdown-toggle');
+            
+            quickAddFriend(userId, type, toggleBtn);
+        });
+    });
+});
+
+function respondRequest(requestId, action) {
+    fetch('/api/accept-friend', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({request_id: requestId, action: action})
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.success) {
+            const el = document.getElementById('req-' + requestId);
+            if (el) {
+                el.style.opacity = '0';
+                el.style.transition = 'opacity 0.3s';
+                setTimeout(() => { el.remove(); location.reload(); }, 300);
+            }
+        }
+    });
+}
+
+function quickAddFriend(userId, type, btn) {
+    fetch('/api/friend-request', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({receiver_id: userId, type: type})
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.success) {
+            btn.innerHTML = '<i class="bi bi-check-lg"></i>';
+            btn.classList.remove('btn-glow', 'dropdown-toggle');
+            btn.classList.add('btn-success');
+            btn.disabled = true;
+            // Disable the dropdown functionality
+            const bootstrapDropdown = bootstrap.Dropdown.getInstance(btn);
+            if (bootstrapDropdown) bootstrapDropdown.dispose();
+            btn.removeAttribute('data-bs-toggle');
+        } else {
+            alert(data.message);
+        }
+    });
+}
+</script>
+{% endblock %}

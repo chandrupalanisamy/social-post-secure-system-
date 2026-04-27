@@ -1,0 +1,185 @@
+{% extends "base.html" %}
+{% block title %}Chat{% endblock %}
+
+{% block content %}
+<div class="container py-4 h-100" id="chatMainContainer" 
+     data-user-id="{{ current_user.id }}" 
+     data-active-user="{{ active_user or '' }}">
+    <div class="row h-100 g-0 shadow-sm rounded-4 overflow-hidden border">
+        <!-- Sidebar -->
+        <div class="col-md-4 bg-white border-end d-flex flex-column" style="height: 75vh;">
+            <div class="p-3 border-bottom bg-light">
+                <h5 class="m-0 fw-800"><i class="bi bi-chat-dots-fill text-accent me-2"></i>Messages</h5>
+            </div>
+            <div class="overflow-auto flex-grow-1" id="chatSidebar">
+                {% if friends %}
+                    {% for f in friends %}
+                    <div class="p-3 border-bottom friend-chat-item c-pointer hover-bg-light {% if active_user == f.username %}bg-light{% endif %}" 
+                         data-friend-id="{{ f.id }}" data-friend-name="{{ f.username }}">
+                        <div class="d-flex align-items-center gap-3">
+                            <div class="avatar-circle small flex-shrink-0">{{ f.username[0].upper() }}</div>
+                            <div class="fw-700 text-dark">{{ f.username }}</div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                {% else %}
+                    <div class="text-muted p-4 text-center">No friends yet. Add some to start chatting!</div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Chat Area -->
+        <div class="col-md-8 bg-white d-flex flex-column relative" style="height: 75vh;" id="chatArea">
+            <!-- Header -->
+            <div class="p-3 border-bottom bg-light d-flex align-items-center" style="height:65px;">
+                <h6 class="m-0 fw-800" id="chatHeaderTitle">
+                    {% if active_user %}{{ active_user }}{% else %}Select a conversation{% endif %}
+                </h6>
+            </div>
+            
+            <!-- Messages -->
+            <div class="flex-grow-1 overflow-auto p-4 d-flex flex-column gap-3" id="messagesContainer" style="background:#f8fafc;">
+                {% if not active_user %}
+                <div class="text-center text-muted mt-5">
+                    <i class="bi bi-chat-heart fs-1" style="color:var(--border);"></i>
+                    <p class="mt-2 text-muted fw-600">Choose a friend from the left sidebar to start chatting.</p>
+                </div>
+                {% endif %}
+            </div>
+
+            <!-- Input -->
+            <div class="p-3 border-top bg-white d-none" id="chatInputArea">
+                <div class="input-group glass-input-group">
+                    <input type="text" class="form-control" id="messageInput" placeholder="Type a message..." onkeydown="if(event.key==='Enter') sendMessage()">
+                    <button class="btn btn-glow" type="button" onclick="sendMessage()"><i class="bi bi-send-fill"></i></button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.2/socket.io.min.js"></script>
+<script>
+    const chatContainer = document.getElementById('chatMainContainer');
+    const socket = io();
+    let currentFriendId = null;
+    const currentUserId = parseInt(chatContainer.dataset.userId);
+
+    socket.on('connect', () => {
+        socket.emit('join', {});
+    });
+
+    socket.on('new_message', (msg) => {
+        if ((msg.sender_id === currentFriendId && msg.receiver_id === currentUserId) || 
+            (msg.sender_id === currentUserId && msg.receiver_id === currentFriendId)) {
+            appendMessage(msg);
+            scrollToBottom();
+        } else if (msg.receiver_id === currentUserId) {
+            // Optional: Show a toast or badge here for unread message
+            console.log("New background message from " + msg.username);
+        }
+    });
+
+    document.querySelectorAll('.friend-chat-item').forEach(item => {
+        item.addEventListener('click', function() {
+            document.querySelectorAll('.friend-chat-item').forEach(i => i.classList.remove('bg-light'));
+            this.classList.add('bg-light');
+            
+            const friendId = this.dataset.friendId;
+            const friendName = this.dataset.friendName;
+            
+            loadChat(friendId, friendName);
+        });
+    });
+
+    function loadChat(friendId, friendName) {
+        currentFriendId = parseInt(friendId);
+        document.getElementById('chatHeaderTitle').innerText = friendName;
+        document.getElementById('chatInputArea').classList.remove('d-none');
+        document.getElementById('messagesContainer').innerHTML = '<div class="text-center mt-3"><div class="spinner-border text-accent spinner-border-sm"></div></div>';
+        
+        fetch(`/api/chat/history/${friendId}`)
+            .then(r => r.json())
+            .then(data => {
+                const container = document.getElementById('messagesContainer');
+                container.innerHTML = '';
+                
+                if (data.length === 0) {
+                    container.innerHTML = '<div class="text-center text-muted small mt-3 fw-600">Say hi to ' + friendName + '!</div>';
+                } else {
+                    data.forEach(msg => appendMessage(msg));
+                    scrollToBottom();
+                }
+                document.getElementById('messageInput').focus();
+            });
+    }
+
+    function appendMessage(msg) {
+        const container = document.getElementById('messagesContainer');
+        const isMine = msg.sender_id === currentUserId;
+        
+        // Remove empty state message if exists
+        if(container.innerHTML.includes('Say hi')) container.innerHTML = '';
+
+        const wrapper = document.createElement('div');
+        wrapper.className = `d-flex w-100 ${isMine ? 'justify-content-end' : 'justify-content-start'}`;
+        
+        const bubble = document.createElement('div');
+        // Using purple gradient for own messages
+        bubble.className = `p-2 px-3 rounded-4 shadow-sm ${isMine ? 'text-white' : 'bg-white text-dark border'}`;
+        if(isMine) {
+            bubble.style.background = 'linear-gradient(135deg, var(--accent), #ec4899)';
+        }
+        bubble.style.maxWidth = '75%';
+        
+        const text = document.createElement('div');
+        text.innerText = msg.content;
+        text.style.wordBreak = 'break-word';
+        text.style.fontSize = '0.95rem';
+        text.style.fontWeight = '500';
+        
+        const time = document.createElement('div');
+        time.className = `small mt-1 ${isMine ? 'text-white-50' : 'text-muted'}`;
+        time.style.fontSize = '0.7rem';
+        time.innerText = msg.created_at;
+        
+        bubble.appendChild(text);
+        bubble.appendChild(time);
+        wrapper.appendChild(bubble);
+        container.appendChild(wrapper);
+    }
+
+    function scrollToBottom() {
+        const c = document.getElementById('messagesContainer');
+        c.scrollTop = c.scrollHeight;
+    }
+
+    function sendMessage() {
+        const inp = document.getElementById('messageInput');
+        const content = inp.value.trim();
+        if(!content || !currentFriendId) return;
+        
+        socket.emit('send_message', {
+            receiver_id: currentFriendId,
+            content: content
+        });
+        
+        inp.value = '';
+        inp.focus();
+    }
+
+    const autoUserName = chatContainer.dataset.activeUser;
+    if (autoUserName) {
+        document.addEventListener('DOMContentLoaded', () => {
+            const autoUser = document.querySelector(`.friend-chat-item[data-friend-name="${autoUserName}"]`);
+            if(autoUser) autoUser.click();
+        });
+    }
+</script>
+<style>
+.c-pointer { cursor: pointer; }
+.hover-bg-light:hover { background: #f8fafc; }
+</style>
+{% endblock %}

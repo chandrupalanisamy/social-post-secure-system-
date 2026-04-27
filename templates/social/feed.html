@@ -1,0 +1,364 @@
+{% extends "base.html" %}
+{% block title %}Feed{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <div class="row g-4">
+
+        <!-- ── Left Sidebar ─────────────────────────────────────── -->
+        <div class="col-lg-3 d-none d-lg-block">
+            <div class="sidebar-card sticky-top" style="top:80px;">
+                {% if current_user %}
+                <div class="profile-mini text-center">
+                    <div class="profile-mini-avatar mb-2">
+                        {% if current_user.avatar %}
+                            <img src="{{ url_for('static', filename=current_user.avatar) }}"
+                                 alt="avatar" class="rounded-circle" width="70" height="70">
+                        {% else %}
+                            <div class="avatar-circle-lg">
+                                {{ current_user.username[0].upper() }}
+                            </div>
+                        {% endif %}
+                    </div>
+                    <h5 class="mb-0 fw-700">{{ current_user.username }}</h5>
+                    <p class="text-muted small">{{ current_user.email }}</p>
+                    <a href="{{ url_for('profile', username=current_user.username) }}"
+                       class="btn btn-sm btn-outline-accent w-100">
+                        View Profile
+                    </a>
+                </div>
+                <hr class="border-secondary">
+                {% endif %}
+                <nav class="side-nav">
+                    <a href="{{ url_for('feed') }}" class="side-nav-item active">
+                        <i class="bi bi-house-door-fill"></i> Home Feed
+                    </a>
+                    <a href="{{ url_for('create_post') }}" class="side-nav-item">
+                        <i class="bi bi-plus-circle-fill"></i> Create Post
+                    </a>
+                    <a href="{{ url_for('friends_page') }}" class="side-nav-item">
+                        <i class="bi bi-people-fill"></i> Friends
+                        {% if pending_count > 0 %}
+                        <span class="badge bg-danger ms-auto">{{ pending_count }}</span>
+                        {% endif %}
+                    </a>
+                    <a href="{{ url_for('search') }}" class="side-nav-item">
+                        <i class="bi bi-search"></i> Discover People
+                    </a>
+                </nav>
+            </div>
+        </div>
+
+        <!-- ── Feed Posts ────────────────────────────────────────── -->
+        <div class="col-lg-6">
+            <!-- Create post shortcut -->
+            <div class="create-post-bar mb-4 btn-nav" data-href="{{ url_for('create_post') }}">
+                <div class="d-flex align-items-center gap-3">
+                    <div class="nav-avatar-placeholder">
+                        {{ current_user.username[0].upper() if current_user else '?' }}
+                    </div>
+                    <div class="create-post-placeholder">What's on your mind?</div>
+                    <div class="ms-auto d-flex gap-2">
+                        <span class="create-tag public"><i class="bi bi-globe2 me-1"></i>Public</span>
+                        <span class="create-tag private"><i class="bi bi-lock-fill me-1"></i>Private</span>
+                    </div>
+                </div>
+            </div>
+
+            {% if posts %}
+                {% for post in posts %}
+                <article class="post-card mb-4" id="post-{{ post.id }}">
+                    <!-- Post Header -->
+                    <div class="post-header d-flex align-items-center gap-3 mb-3">
+                        <a href="{{ url_for('profile', username=post.username) }}" class="post-avatar-link">
+                            {% if post.avatar %}
+                                <img src="{{ url_for('static', filename=post.avatar) }}"
+                                     class="post-avatar" alt="{{ post.username }}">
+                            {% else %}
+                                <div class="post-avatar-placeholder">
+                                    {{ post.username[0].upper() }}
+                                </div>
+                            {% endif %}
+                        </a>
+                        <div class="flex-grow-1">
+                            <div class="d-flex align-items-center gap-2">
+                                <a href="{{ url_for('profile', username=post.username) }}"
+                                   class="post-username">{{ post.username }}</a>
+                                {% if post.user_id in friend_ids %}
+                                    <span class="badge bg-purple-soft">Friend</span>
+                                {% endif %}
+                            </div>
+                            <div class="post-meta d-flex align-items-center">
+                                <span>{{ post.created_at.strftime('%b %d, %Y · %H:%M') }}</span>
+                                {% if post.privacy == 'public' %}
+                                    <span class="privacy-tag public ms-2 py-0">
+                                        <i class="bi bi-globe2"></i> Public
+                                    </span>
+                                {% else %}
+                                    <span class="privacy-tag private ms-2 py-0">
+                                        <i class="bi bi-lock-fill"></i> Private
+                                    </span>
+                                {% endif %}
+                            </div>
+                        </div>
+                        {% if post.user_id == current_user.id %}
+                        <div class="dropdown">
+                            <button class="btn btn-sm btn-ghost rounded-circle" data-bs-toggle="dropdown" aria-expanded="false">
+                                <i class="bi bi-three-dots"></i>
+                            </button>
+                            <ul class="dropdown-menu dropdown-menu-end glass-dropdown animate-slide-down">
+                                <li>
+                                    <span class="dropdown-item text-muted small">
+                                        Privacy: {{ post.privacy | capitalize }}
+                                    </span>
+                                </li>
+                            </ul>
+                        </div>
+                        {% endif %}
+                    </div>
+
+                    <!-- Post Content -->
+                    {% if post.content %}
+                    <div class="post-content mb-3">{{ post.content }}</div>
+                    {% endif %}
+
+                    {% if post.image_path %}
+                    <div class="post-image-wrap mb-3">
+                        <img src="{{ url_for('static', filename=post.image_path) }}"
+                             class="post-image" alt="Post image"
+                             loading="lazy">
+                    </div>
+                    {% endif %}
+
+                    <!-- Post Actions -->
+                    <div class="post-actions d-flex align-items-center gap-4">
+                        <button class="action-btn like-btn btn-like {% if post.liked %}liked{% endif %}"
+                                data-post-id="{{ post.id }}">
+                            <i class="bi bi-heart{% if post.liked %}-fill{% endif %}"></i>
+                            <span class="like-count">{{ post.like_count }}</span>
+                        </button>
+                        <button class="action-btn comment-btn btn-toggle-comments"
+                                data-post-id="{{ post.id }}">
+                            <i class="bi bi-chat-dots"></i>
+                            <span>{{ post.comment_count }}</span>
+                        </button>
+                        <button class="action-btn share-btn btn-copy-link"
+                                data-post-id="{{ post.id }}">
+                            <i class="bi bi-share"></i>
+                        </button>
+                    </div>
+
+                    <!-- Comments Section -->
+                    <div class="comments-section" id="comments-{{ post.id }}" style="display:none;">
+                        <hr class="border-secondary my-3">
+                        <div class="comment-list" id="comment-list-{{ post.id }}">
+                            <p class="text-muted small text-center py-2">Loading comments…</p>
+                        </div>
+                        <div class="comment-input-wrap mt-3">
+                            <div class="d-flex gap-2">
+                                <div class="nav-avatar-placeholder small-avatar">
+                                    {{ current_user.username[0].upper() }}
+                                </div>
+                                <div class="flex-grow-1 position-relative">
+                                    <input type="text" class="form-control comment-input"
+                                           placeholder="Write a comment…"
+                                           id="comment-input-{{ post.id }}"
+                                           data-post-id="{{ post.id }}">
+                                    <button class="comment-submit-btn btn-submit-comment"
+                                            data-post-id="{{ post.id }}">
+                                        <i class="bi bi-send-fill"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </article>
+                {% endfor %}
+            {% else %}
+                <div class="empty-state text-center py-5">
+                    <div class="empty-icon mb-3">
+                        <i class="bi bi-newspaper"></i>
+                    </div>
+                    <h4>Your feed is empty</h4>
+                    <p class="text-muted">Follow people or create your first post!</p>
+                    <div class="d-flex justify-content-center gap-3">
+                        <a href="{{ url_for('create_post') }}" class="btn btn-glow">
+                            <i class="bi bi-plus-lg me-2"></i>Create Post
+                        </a>
+                        <a href="{{ url_for('search') }}" class="btn btn-outline-accent">
+                            <i class="bi bi-search me-2"></i>Find People
+                        </a>
+                    </div>
+                </div>
+            {% endif %}
+        </div>
+
+        <!-- ── Right Sidebar ─────────────────────────────────────── -->
+        <div class="col-lg-3 d-none d-lg-block">
+            <div class="sidebar-card sticky-top" style="top:80px;">
+                <h6 class="sidebar-title mb-3">
+                    <i class="bi bi-shield-fill-check me-2 text-accent"></i>Security Status
+                </h6>
+                <div class="security-status-card">
+                    <div class="security-item">
+                        <i class="bi bi-check-circle-fill text-success"></i>
+                        <span>Password verified</span>
+                    </div>
+                    <div class="security-item">
+                        <i class="bi bi-check-circle-fill text-success"></i>
+                        <span>Pixel auth verified</span>
+                    </div>
+                    <div class="security-item">
+                        <i class="bi bi-shield-lock-fill text-accent"></i>
+                        <span>Session active</span>
+                    </div>
+                </div>
+
+                <hr class="border-secondary my-3">
+
+                <h6 class="sidebar-title mb-3">
+                    <i class="bi bi-info-circle-fill me-2 text-accent"></i>Privacy Guide
+                </h6>
+                <div class="privacy-guide">
+                    <div class="privacy-guide-item">
+                        <span class="privacy-tag public small"><i class="bi bi-globe2"></i> Public</span>
+                        <span class="text-muted small ms-2">Everyone can see</span>
+                    </div>
+                    <div class="privacy-guide-item mt-2">
+                        <span class="privacy-tag private small"><i class="bi bi-lock-fill"></i> Private</span>
+                        <span class="text-muted small ms-2">Friends only</span>
+                    </div>
+                </div>
+
+                {% if pending_count > 0 %}
+                <hr class="border-secondary my-3">
+                <a href="{{ url_for('friends_page') }}" class="btn btn-glow w-100 btn-sm">
+                    <i class="bi bi-people-fill me-2"></i>
+                    {{ pending_count }} Friend Request{{ 's' if pending_count > 1 else '' }}
+                </a>
+                {% endif %}
+            </div>
+        </div>
+
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('.btn-nav').forEach(el => {
+        el.addEventListener('click', function() { window.location = this.dataset.href; });
+    });
+    document.querySelectorAll('.btn-like').forEach(btn => {
+        btn.addEventListener('click', function() { toggleLike(this.dataset.postId, this); });
+    });
+    document.querySelectorAll('.btn-toggle-comments').forEach(btn => {
+        btn.addEventListener('click', function() { toggleComments(this.dataset.postId); });
+    });
+    document.querySelectorAll('.btn-copy-link').forEach(btn => {
+        btn.addEventListener('click', function() { copyPostLink(this.dataset.postId); });
+    });
+    document.querySelectorAll('.comment-input').forEach(inp => {
+        inp.addEventListener('keydown', function(event) {
+            if(event.key === 'Enter') submitComment(this.dataset.postId);
+        });
+    });
+    document.querySelectorAll('.btn-submit-comment').forEach(btn => {
+        btn.addEventListener('click', function() { submitComment(this.dataset.postId); });
+    });
+});
+
+function toggleLike(postId, btn) {
+    fetch('/api/like', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({post_id: postId})
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.success) {
+            const icon = btn.querySelector('i');
+            const count = btn.querySelector('.like-count');
+            if (data.liked) {
+                icon.className = 'bi bi-heart-fill';
+                btn.classList.add('liked');
+            } else {
+                icon.className = 'bi bi-heart';
+                btn.classList.remove('liked');
+            }
+            count.textContent = data.count;
+            btn.classList.add('like-bounce');
+            setTimeout(() => btn.classList.remove('like-bounce'), 400);
+        }
+    });
+}
+
+function toggleComments(postId) {
+    const section = document.getElementById('comments-' + postId);
+    if (section.style.display === 'none') {
+        section.style.display = 'block';
+        loadComments(postId);
+    } else {
+        section.style.display = 'none';
+    }
+}
+
+function loadComments(postId) {
+    fetch('/api/comments/' + postId)
+    .then(r => r.json())
+    .then(comments => {
+        const list = document.getElementById('comment-list-' + postId);
+        if (comments.length === 0) {
+            list.innerHTML = '<p class="text-muted small text-center py-2">No comments yet. Be the first!</p>';
+            return;
+        }
+        list.innerHTML = comments.map(c => `
+            <div class="comment-item">
+                <div class="comment-avatar">${c.username[0].toUpperCase()}</div>
+                <div class="comment-body">
+                    <span class="comment-author">${c.username}</span>
+                    <span class="comment-text">${c.content}</span>
+                    <span class="comment-time">${c.created_at}</span>
+                </div>
+            </div>
+        `).join('');
+    });
+}
+
+function submitComment(postId) {
+    const input = document.getElementById('comment-input-' + postId);
+    const content = input.value.trim();
+    if (!content) return;
+
+    fetch('/api/comment', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({post_id: postId, content: content})
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.success) {
+            input.value = '';
+            loadComments(postId);
+        }
+    });
+}
+
+function copyPostLink(postId) {
+    navigator.clipboard.writeText(window.location.origin + '/feed#post-' + postId)
+        .then(() => {
+            showToast('Link copied!', 'success');
+        });
+}
+
+function showToast(msg, type) {
+    const toast = document.createElement('div');
+    toast.className = `alert alert-${type} glass-alert position-fixed`;
+    toast.style.cssText = 'bottom:20px;right:20px;z-index:9999;min-width:200px;';
+    toast.textContent = msg;
+    document.body.appendChild(toast);
+    setTimeout(() => toast.remove(), 2000);
+}
+</script>
+{% endblock %}

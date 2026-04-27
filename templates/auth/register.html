@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+{% block title %}Register{% endblock %}
+
+{% block content %}
+<div class="auth-wrapper d-flex align-items-center justify-content-center min-vh-100">
+    <div class="auth-card">
+        <!-- Logo -->
+        <div class="text-center mb-4">
+            <div class="auth-logo mb-3">
+                <i class="bi bi-shield-lock-fill"></i>
+            </div>
+            <h1 class="auth-title">Create Account</h1>
+            <p class="auth-subtitle">Join SocialSecure – your private social space</p>
+        </div>
+
+        <form method="POST" action="{{ url_for('register') }}" id="registerForm">
+            <div class="mb-3">
+                <label class="form-label text-muted small fw-600">USERNAME</label>
+                <div class="input-group glass-input-group">
+                    <span class="input-group-text"><i class="bi bi-person-fill"></i></span>
+                    <input type="text" name="username" class="form-control"
+                           placeholder="Choose a username" required minlength="3" maxlength="50"
+                           id="reg_username">
+                </div>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label text-muted small fw-600">EMAIL</label>
+                <div class="input-group glass-input-group">
+                    <span class="input-group-text"><i class="bi bi-envelope-fill"></i></span>
+                    <input type="email" name="email" class="form-control"
+                           placeholder="your@email.com" required id="reg_email">
+                </div>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label text-muted small fw-600">PASSWORD</label>
+                <div class="input-group glass-input-group">
+                    <span class="input-group-text"><i class="bi bi-lock-fill"></i></span>
+                    <input type="password" name="password" class="form-control"
+                           placeholder="Strong password" required minlength="4" id="reg_pass">
+                    <button class="input-group-text toggle-pw" type="button"
+                            onclick="togglePw('reg_pass', this)">
+                        <i class="bi bi-eye-fill"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div class="mb-4">
+                <label class="form-label text-muted small fw-600">CONFIRM PASSWORD</label>
+                <div class="input-group glass-input-group">
+                    <span class="input-group-text"><i class="bi bi-lock-fill"></i></span>
+                    <input type="password" name="confirm_password" class="form-control"
+                           placeholder="Repeat password" required id="reg_confirm">
+                </div>
+            </div>
+
+            <!-- ── Pixel Pattern Setup ── -->
+            <div class="mb-4">
+                <label class="form-label text-muted small fw-600">
+                    SET PIXEL AUTHENTICATION PATTERN
+                    <span class="badge bg-purple ms-2">Security Layer 2</span>
+                </label>
+                <p class="text-muted small mb-3">
+                    Click <strong>at least 3 circles</strong> in any order to define your secret pattern.
+                    You'll need this every time you log in.
+                </p>
+                <div class="pixel-grid-container">
+                    <div class="pixel-grid" id="regPixelGrid">
+                        {% for i in range(1, 10) %}
+                        <div class="pixel-node" data-index="{{ i }}" onclick="togglePixel(this, 'regPattern')">
+                            <div class="pixel-inner">{{ i }}</div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    <div class="pixel-pattern-display mt-2">
+                        Pattern: <span id="regPatternDisplay" class="text-accent">–</span>
+                    </div>
+                </div>
+                <input type="hidden" name="pixel_pattern" id="regPattern">
+            </div>
+
+            <button type="submit" class="btn btn-glow w-100" id="reg_submit">
+                <i class="bi bi-person-plus-fill me-2"></i>Create Account
+            </button>
+        </form>
+
+        <p class="text-center mt-4 text-muted">
+            Already have an account?
+            <a href="{{ url_for('login') }}" class="text-accent fw-600">Sign in</a>
+        </p>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/pixel_auth.js') }}"></script>
+<script>
+function togglePw(id, btn) {
+    const inp = document.getElementById(id);
+    const isText = inp.type === 'text';
+    inp.type = isText ? 'password' : 'text';
+    btn.querySelector('i').className = isText ? 'bi bi-eye-fill' : 'bi bi-eye-slash-fill';
+}
+
+document.getElementById('registerForm').addEventListener('submit', function(e) {
+    const p = document.getElementById('regPattern').value;
+    if (!p || p.split(',').length < 3) {
+        e.preventDefault();
+        alert('Please select at least 3 circles for your pixel pattern.');
+    }
+    const pw = document.getElementById('reg_pass').value;
+    const cf = document.getElementById('reg_confirm').value;
+    if (pw !== cf) {
+        e.preventDefault();
+        alert('Passwords do not match!');
+    }
+});
+</script>
+{% endblock %}
